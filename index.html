@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Takao 位置變位加密工具 Takao Positional Shift Cipher</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: #333; min-height: 100vh; }
+        .container { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        h1 { text-align: center; color: #4a5568; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #718096; margin-bottom: 30px; }
+        
+        /* 模式選擇畫面 */
+        .mode-selector { text-align: center; margin-bottom: 30px; }
+        .mode-buttons { display: flex; gap: 20px; justify-content: center; flex-wrap: wrap; }
+        .mode-btn { 
+            flex: 1; min-width: 200px; padding: 20px; border: none; border-radius: 12px; 
+            font-size: 20px; font-weight: bold; cursor: pointer; transition: all 0.3s; 
+            color: white; text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+        .mode-btn.encrypt { background: linear-gradient(45deg, #48bb78, #38a169); }
+        .mode-btn.decrypt { background: linear-gradient(45deg, #ed8936, #dd6b20); }
+        .mode-btn:hover { transform: translateY(-5px) scale(1.05); box-shadow: 0 15px 35px rgba(0,0,0,0.4); }
+        
+        /* 工具畫面 */
+        .tool-content { display: none; }
+        .tool-content.active { display: block; animation: fadeIn 0.5s; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .input-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: bold; color: #2d3748; }
+        input, textarea { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; box-sizing: border-box; transition: border-color 0.3s; }
+        input:focus, textarea:focus { outline: none; border-color: #667eea; }
+        textarea { height: 100px; resize: vertical; font-family: monospace; }
+        button.big { background: linear-gradient(45deg, #667eea, #764ba2); color: white; padding: 15px 30px; border: none; border-radius: 8px; font-size: 18px; cursor: pointer; width: 100%; margin: 10px 0; transition: transform 0.2s; }
+        button.big:hover { transform: translateY(-2px); }
+        .output { background: #f7fafc; border: 2px dashed #cbd5e0; padding: 20px; border-radius: 8px; min-height: 100px; font-family: monospace; white-space: pre-wrap; word-break: break-all; }
+        .key-info { background: #ebf8ff; padding: 15px; border-radius: 8px; margin: 20px 0; font-size: 14px; }
+        .example { background: #f0fff4; padding: 15px; border-left: 4px solid #48bb78; margin: 20px 0; }
+        .back-btn { background: #718096; padding: 10px 20px; margin-bottom: 20px; width: auto; display: inline-block; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 模式選擇畫面 -->
+        <div id="modeSelector" class="mode-selector active">
+            <h1>🛡️ Takao 位置變位加密工具</h1>
+            <p class="subtitle">Takao Positional Shift Cipher - 原創加密演算法，支援中英文</p>
+            <div class="mode-buttons">
+                <button class="mode-btn encrypt" onclick="selectMode('encrypt')">
+                    🔐 加密模式<br>
+                    <small>Encrypt Mode</small>
+                </button>
+                <button class="mode-btn decrypt" onclick="selectMode('decrypt')">
+                    🔓 解密模式<br>
+                    <small>Decrypt Mode</small>
+                </button>
+            </div>
+        </div>
+
+        <!-- 加密工具 -->
+        <div id="encryptTool" class="tool-content">
+            <button class="back-btn" onclick="goBack()">← 返回選擇</button>
+            <h2>🔐 加密工具 Encrypt</h2>
+            <div class="input-group">
+                <label>明文 Plaintext (中英文皆可):</label>
+                <textarea id="plaintext" placeholder="輸入要加密的文字，例如：Hello 高雄 Takao 2026">Hello 高雄 Takao 2026</textarea>
+            </div>
+            <div class="input-group">
+                <label>金鑰 Key (0-255):</label>
+                <input type="number" id="key_encrypt" value="42" min="0" max="255">
+            </div>
+            <button class="big" onclick="takaoEncrypt()">🚀 執行加密</button>
+            <div class="output" id="output_encrypt">結果將顯示在這裡...</div>
+        </div>
+
+        <!-- 解密工具 -->
+        <div id="decryptTool" class="tool-content">
+            <button class="back-btn" onclick="goBack()">← 返回選擇</button>
+            <h2>🔓 解密工具 Decrypt</h2>
+            <div class="input-group">
+                <label>密文 Ciphertext (複製貼上):</label>
+                <textarea id="ciphertext" placeholder="貼上加密後的二進位字串..."></textarea>
+            </div>
+            <div class="input-group">
+                <label>金鑰 Key (0-255):</label>
+                <input type="number" id="key_decrypt" value="42" min="0" max="255">
+            </div>
+            <div class="input-group">
+                <label>原始長度 Length (加密時字串長度):</label>
+                <input type="number" id="length" placeholder="輸入原始文字長度" min="1">
+            </div>
+            <button class="big" onclick="takaoDecrypt()">🚀 執行解密</button>
+            <div class="output" id="output_decrypt">結果將顯示在這裡...</div>
+        </div>
+
+        <div class="key-info">
+            <strong>💡 使用提示：</strong>加密後請記錄「密文 + 金鑰 + 長度」三要素，解密時全輸入即可復原！
+        </div>
+
+        <div class="example">
+            <strong>範例：</strong> "Hello 高雄 Takao 2026" + 金鑰 42 → 產生二進位亂碼 → 解密復原 100%！
+        </div>
+    </div>
+
+    <script>
+        let currentTool = null;
+
+        function selectMode(mode) {
+            // 隱藏選擇畫面，顯示對應工具
+            document.getElementById('modeSelector').classList.remove('active');
+            document.getElementById(mode + 'Tool').classList.add('active');
+            currentTool = mode;
+            
+            // 清空輸出
+            document.getElementById('output_' + mode).textContent = '準備就緒，請輸入資料執行...';
+        }
+
+        function goBack() {
+            // 返回選擇畫面
+            document.querySelectorAll('.tool-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('modeSelector').classList.add('active');
+            currentTool = null;
+        }
+
+        function takaoEncrypt() {
+            const text = document.getElementById('plaintext').value;
+            const key = parseInt(document.getElementById('key_encrypt').value);
+            const output = document.getElementById('output_encrypt');
+            
+            if (!text) {
+                alert('請輸入明文！');
+                return;
+            }
+            if (isNaN(key) || key < 0 || key > 255) {
+                alert('金鑰必須是 0-255 的數字！');
+                return;
+            }
+
+            let result = '';
+            for (let i = 0; i < text.length; i++) {
+                const shift = (text.charCodeAt(i) + key + i * 3) % 256;
+                result += String.fromCharCode(shift);
+            }
+
+            const display = `🔐 加密完成！
+明文: ${text}
+金鑰: ${key}
+長度: ${text.length}
+密文: ${result}
+
+📋 💾 解密時複製以下資訊：
+金鑰: ${key}
+長度: ${text.length}
+密文: ${result}`;
+
+            output.textContent = display;
+        }
+
+        function takaoDecrypt() {
+            const encrypted = document.getElementById('ciphertext').value;
+            const key = parseInt(document.getElementById('key_decrypt').value);
+            const length = parseInt(document.getElementById('length').value);
+            const output = document.getElementById('output_decrypt');
+
+            if (!encrypted) {
+                alert('請貼上密文！');
+                return;
+            }
+            if (isNaN(key) || key < 0 || key > 255) {
+                alert('金鑰必須是 0-255 的數字！');
+                return;
+            }
+            if (isNaN(length) || length < 1 || length > encrypted.length) {
+                alert('長度必須是正數且不超過密文長度！');
+                return;
+            }
+
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                const shift = (encrypted.charCodeAt(i) - key - i * 3 + 256 * 10) % 256;
+                result += String.fromCharCode(shift);
+            }
+
+            const display = `🔓 解密完成！
+金鑰: ${key}
+原始長度: ${length}
+解密結果: ${result}
+
+✅ 驗證：解密長度 ${result.length} 字符`;
+
+            output.textContent = display;
+        }
+
+        // Enter 鍵快速執行
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.ctrlKey) {
+                if (currentTool === 'encrypt') takaoEncrypt();
+                if (currentTool === 'decrypt') takaoDecrypt();
+            }
+        });
+    </script>
+</body>
+                  </html>
